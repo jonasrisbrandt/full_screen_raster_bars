@@ -26,7 +26,20 @@ INTENA      equ $dff09a
 INTREQ      equ $dff09c
 INTREQR     equ $dff01e
 BPLCON0     equ $dff100
+BPL1PTH     equ $dff0e0
+BPL1PTL     equ $dff0e2
+BPL2PTH     equ $dff0e4
+BPL2PTL     equ $dff0e6
+BPL3PTH     equ $dff0e8
+BPL3PTL     equ $dff0ea
+BPL4PTH     equ $dff0ec
+BPL4PTL     equ $dff0ee
+BPL5PTH     equ $dff0f0
+BPL5PTL     equ $dff0f2
+BPL1MOD     equ $dff108
+BPL2MOD     equ $dff10a
 COLOR00A    equ $dff180
+COLOR01A    equ $dff182
 CIAA_PRA    equ $bfe001      ; bit 6 = left mouse, active low
 
 LVL3_VECTOR equ $0000006c     ; level 3 autovector
@@ -47,6 +60,7 @@ COP_COLOR00 equ $0180
 ; ------------------------------------------------------------
 DMAF_SETCLR equ $8000
 DMAF_MASTER equ $0200
+DMAF_BPLEN  equ $0100
 DMAF_COPPER equ $0080
 DMAF_RASTER equ $0020
 
@@ -72,6 +86,9 @@ DDF_STRT_VAL     equ $0038
 DDF_STOP_VAL     equ $00d0
 
 BG_COLOR         equ $002
+LOGO_BITPLANES   equ 4
+LOGO_BPLCON0     equ ((LOGO_BITPLANES*$1000)+$0200)
+LOGO_LOAD_COLORS equ ((1<<LOGO_BITPLANES)-1)  ; load COLOR01..COLOR(2^bpl-1)
 
 ; ------------------------------------------------------------
 ; Simple demo effect config (replace later with your own renderer)
@@ -132,6 +149,8 @@ _start:
 
         bsr     engine_init_state
         bsr     init_bars
+        bsr     init_logo_palette
+        bsr     init_logo_bitplanes
 
         ; Prime both pages before enabling DMA/IRQs.
         move.l  eng_front_linebuf,a0
@@ -159,9 +178,10 @@ _start:
         swap    d0
         move.w  d0,COP1LCH
         move.w  #0,COPJMP1
+        move.w  #LOGO_BPLCON0,BPLCON0
 
         ; Enable DMA and IRQ sources used by the engine.
-        move.w  #(DMAF_SETCLR|DMAF_MASTER|DMAF_COPPER|DMAF_RASTER),DMACON
+        move.w  #(DMAF_SETCLR|DMAF_MASTER|DMAF_BPLEN|DMAF_COPPER),DMACON
         move.w  #$7fff,INTREQ
         move.w  #(INTF_SETCLR|INTF_INTEN|INTF_VERTB|INTF_COPER),INTENA
 
@@ -223,6 +243,9 @@ level3_irq:
         bsr     irq_swap_front_back
         clr.b   swap_pending
 .no_swap:
+        ; Bitplane DMA increments BPLxPT while fetching.
+        ; Re-arm static logo pointers each vblank before new frame start.
+        bsr     init_logo_bitplanes
 
         move.l  eng_front_bottom_list,d2
         move.l  d2,irq_bottom_ptr
@@ -396,6 +419,48 @@ engine_init_state:
         clr.l   frame_counter
         move.w  #WAVE1_PHASE0,phase_a
         move.w  #WAVE2_PHASE0,phase_b
+        rts
+
+; Install palette entries for bitmap colors.
+; COLOR00 is reserved for rasterbars, so load COLOR01.. only.
+init_logo_palette:
+        lea     logo_palette+2,a0
+        lea     COLOR01A,a1
+        move.w  #LOGO_LOAD_COLORS-1,d7
+.pal_loop:
+        move.w  (a0)+,(a1)
+        addq.l  #2,a1
+        dbra    d7,.pal_loop
+        rts
+
+; Program static bitplane pointers for the imported logo bitmap.
+init_logo_bitplanes:
+        lea     logo_bpl0,a0
+        move.l  a0,d0
+        move.w  d0,BPL1PTL
+        swap    d0
+        move.w  d0,BPL1PTH
+
+        lea     logo_bpl1,a0
+        move.l  a0,d0
+        move.w  d0,BPL2PTL
+        swap    d0
+        move.w  d0,BPL2PTH
+
+        lea     logo_bpl2,a0
+        move.l  a0,d0
+        move.w  d0,BPL3PTL
+        swap    d0
+        move.w  d0,BPL3PTH
+
+        lea     logo_bpl3,a0
+        move.l  a0,d0
+        move.w  d0,BPL4PTL
+        swap    d0
+        move.w  d0,BPL4PTH
+
+        clr.w   BPL1MOD
+        clr.w   BPL2MOD
         rts
 
 ; one-time bar init:
@@ -686,6 +751,8 @@ sintab:
         dc.w -17,-17,-16,-16,-15,-15,-14,-14,-13,-13,-12,-12,-11,-11,-10,-10
         dc.w -9,-9,-8,-8,-7,-6,-6,-5,-5,-4,-4,-3,-2,-2,-1,-1
 
+        include "../build/assets/logo_pal.asm"
+
         section bss,bss
         even
 
@@ -755,7 +822,7 @@ bar16_palette:           ds.w BAR_MAX_STEPS
 ; - raises COPER IRQ at split point so ISR can jump to bottom segment
 ; ------------------------------------------------------------
 copper_top_a:
-        dc.w    COP_BPLCON0,$0200
+        dc.w    COP_BPLCON0,LOGO_BPLCON0
         dc.w    COP_DIWSTRT,DIW_STRT_VAL
         dc.w    COP_DIWSTOP,DIW_STOP_VAL
         dc.w    COP_DDFSTRT,DDF_STRT_VAL
@@ -778,7 +845,7 @@ YTOPA   set YTOPA+1
 ; Top copper segment B
 ; ------------------------------------------------------------
 copper_top_b:
-        dc.w    COP_BPLCON0,$0200
+        dc.w    COP_BPLCON0,LOGO_BPLCON0
         dc.w    COP_DIWSTRT,DIW_STRT_VAL
         dc.w    COP_DIWSTOP,DIW_STOP_VAL
         dc.w    COP_DDFSTRT,DDF_STRT_VAL
@@ -825,3 +892,13 @@ YBOTB   set YBOTB+1
 
         dc.w    (BOTTOM_LINES*256)+$0001,$fffe,COP_COLOR00,BG_COLOR
         dc.w    $ffff,$fffe
+
+; Imported bitmap bitplanes in chip RAM for DMA fetch.
+logo_bpl0:
+        incbin  "../build/assets/logo_bpl0.bin"
+logo_bpl1:
+        incbin  "../build/assets/logo_bpl1.bin"
+logo_bpl2:
+        incbin  "../build/assets/logo_bpl2.bin"
+logo_bpl3:
+        incbin  "../build/assets/logo_bpl3.bin"

@@ -1,2 +1,4 @@
 /build/
 /uae/dh0/demo
+__pycache__/
+.venv/
