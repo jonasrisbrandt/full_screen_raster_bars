@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Amiga: Debug (WinUAE)",
+      "type": "amiga-assembly",
+      "request": "launch",
+      "program": "${workspaceFolder}\\uae\\dh0\\demo",
+      "remoteProgram": "DH0:demo",
+      "preLaunchTask": "build amiga",
+      "stopOnEntry": true,
+      "trace": true,
+      "emulatorType": "winuae",
+      "emulatorArgs": [
+        "-f",
+        "${workspaceFolder}\\emulator\\a500-dev.uae",
+        "-s",
+        "filesystem=rw,dh0:${workspaceFolder}/uae/dh0",
+        "-G",
+        "-D"
+      ]
+    },
+    {
+      "name": "Amiga: Run (WinUAE)",
+      "type": "amiga-assembly",
+      "request": "launch",
+      "program": "${workspaceFolder}\\uae\\dh0\\demo",
+      "remoteProgram": "DH0:demo",
+      "preLaunchTask": "build amiga",
+      "stopOnEntry": false,
+      "emulatorType": "winuae",
+      "emulatorArgs": [
+        "-f",
+        "${workspaceFolder}\\emulator\\a500-dev.uae",
+        "-s",
+        "filesystem=rw,dh0:${workspaceFolder}/uae/dh0",
+        "-G"
+      ]
+    }
+  ]
+}

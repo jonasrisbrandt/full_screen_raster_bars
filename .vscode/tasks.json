@@ -1,0 +1,73 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build: mkdir",
+      "type": "shell",
+      "command": "if not exist build mkdir build && if not exist uae\\dh0 mkdir uae\\dh0",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "build: asm",
+      "type": "shell",
+      "command": "\"C:\\SourceCode\\Amiga\\bin\\vasmm68k_mot.exe\" -m68000 -Fhunk -linedebug -o build\\main.o src\\main.s",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
+      },
+      "dependsOn": "build: mkdir",
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "build: link",
+      "type": "shell",
+      "command": "\"C:\\SourceCode\\Amiga\\bin\\vlink.exe\" -bamigahunk -o uae\\dh0\\demo build\\main.o",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
+      },
+      "dependsOn": "build: asm",
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "build: startup-sequence",
+      "type": "shell",
+      "command": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "tools\\make-startup.ps1"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "build: link",
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "build amiga",
+      "dependsOn": "build: startup-sequence",
+      "dependsOrder": "sequence",
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}
